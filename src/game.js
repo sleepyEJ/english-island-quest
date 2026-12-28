@@ -9,7 +9,6 @@ const STAGE = [
   {n:'문장 쓰기', d:'우리말을 보고 영어 문장을 직접 씁니다.', ask:'우리말에 맞는 영어 문장을 쓰세요.'}];
 const KEEP = /^(ABC|Hanok|Tuho|yakgwa|Hana|Amy|Uju|Mimi|Didi)$/;  // 쓰기에서 미리 보여 주는 고유한 이름
 const SHOWN = /["\d]/;
-const SHEET = 'https://script.google.com/macros/s/AKfycbzVOZSRUUgA_z8Xm7buE2fYMKMhiExTpvuiF7N4XFS4PWHJ420Oqc2DvRollxu9trX6eg/exec';               // 결과를 모을 구글 시트 웹 앱 주소(sheet/Code.gs 참고). 비우면 보내지 않습니다.
 const NAME = 8;                 // 닉네임 길이(바이트): 영문·숫자 1, 한글 2
 const LAST = UNITS.length * 4;
 
@@ -47,26 +46,7 @@ const readCode = (name, t) => { const c = t.toUpperCase().replace(/[\s-]/g, '');
 const newNo = () => { let n; do n = Math.random() * IDS | 0; while (db.people.some(p => p.no === n) && db.people.length < IDS); return n; };
 db.people.forEach(p => { if (!Number.isInteger(p.no)) p.no = newNo(); });
 
-/* ── 결과 보내기: 먼저 기기에 쌓아 두고, 시트가 받았다고 답한 것만 지웁니다 ── */
-const OUT = 'eng6-outbox-v1';
-const ON = SHEET && !/claude/.test(location.hostname);   // claude.ai 화면에서는 외부로 보낼 수 없습니다.
-const box = () => { try { const b = JSON.parse(localStorage.getItem(OUT)); return Array.isArray(b) ? b : []; } catch { return mem; } };
-let mem = [], sending = false;
-const setBox = b => { mem = b.slice(-500); try { localStorage.setItem(OUT, JSON.stringify(mem)); } catch {} };
-async function send() {
-  if (!ON || sending || navigator.onLine === false) return;
-  const rows = box().slice(0, 20); if (!rows.length) return;
-  sending = true; let ok = false;
-  try { const c = new AbortController(), t = setTimeout(() => c.abort(), 40000);
-    const a = await fetch(SHEET, {method:'POST', body:JSON.stringify({rows}), signal:c.signal, keepalive:true}); ok = (await a.json()).ok === true; clearTimeout(t); } catch {}
-  sending = false;
-  if (ok) { const ids = new Set(rows.map(r => r.id)); setBox(box().filter(r => !ids.has(r.id))); if (box().length) send(); }
-}
-const report = o => { if (!ON || me === teacher) return;
-  setBox([...box(), {id:`${me.no}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, nick:me.name, at:new Date().toISOString(), unit:(o.g >> 2) + 1, stage:o.g % 4 + 1,
-    att:o.old ? 0 : o.att, score:Math.round(o.ok / COUNT * 100), pass:o.pass, miss:o.miss.map(k => pool(o.g)[k].en)}]); send(); };
-const privacy = () => ON ? '<p class="hint">닉네임과 학습 결과(점수, 틀린 문제)가 선생님에게 전송됩니다.</p>' : '';
-addEventListener('online', send); setInterval(send, 60000); send();
+try { localStorage.removeItem('eng6-outbox-v1'); } catch {}   // 예전 판이 보내려고 쌓아 둔 결과를 지웁니다.
 
 /* ── 발음 듣기 ── */
 const synth = window.speechSynthesis;
@@ -127,8 +107,8 @@ const where = pos => pos >= LAST ? '12단원까지 모두 통과' : `${(pos >> 2
 
 const SCREEN = {
 start: () => `<header class="hero">${HERO}<h1>영어 섬 탐험</h1></header><main class="wrap">${!view.m ? `<div class="doors"><button class="go" data-a="open" data-v="new">새로 시작하기</button><button class="go alt" data-a="open" data-v="resume">이어하기</button></div>`
-: view.m === 'new' ? `<section class="panel"><h2>새로 시작하기</h2><p id="nh" style="margin:4px 0 14px">닉네임은 한글 4글자, 영문이나 숫자 8글자까지 쓸 수 있습니다.</p>
-<form data-f="new"><label for="nw">닉네임</label><input id="nw" autocomplete="off" aria-describedby="nh" required data-focus>${privacy()}${view.err ? `<p class="fb no" role="alert">${view.err}</p>` : ''}<div class="row end act"><button type="button" class="sub" data-a="start">뒤로</button><button class="go">${view.dup ? '그래도 새로 시작하기' : '출발하기'}</button></div></form></section>`
+: view.m === 'new' ? `<section class="panel"><h2>새로 시작하기</h2>
+<form data-f="new"><label for="nw" style="margin-top:14px">닉네임(닉네임은 한글 4글자, 영문이나 숫자 8글자까지 쓸 수 있습니다.)</label><input id="nw" autocomplete="off" required data-focus>${view.err ? `<p class="fb no" role="alert">${view.err}</p>` : ''}<div class="row end act"><button type="button" class="sub" data-a="start">뒤로</button><button class="go">${view.dup ? '그래도 새로 시작하기' : '출발하기'}</button></div></form></section>`
 : `<section class="panel"><h2>이어하기</h2><p style="margin:4px 0 14px">닉네임과 이어하기 코드가 모두 맞아야 내 기록이 열립니다.</p>
 <form data-f="resume"><div class="two"><div><label for="nm">닉네임</label><input id="nm" maxlength="12" autocomplete="off" required data-focus></div><div><label for="cd">이어하기 코드</label><input id="cd" maxlength="34" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" required></div></div>${view.err ? `<p class="fb no" role="alert">${view.err}</p>` : ''}<div class="row end act"><button type="button" class="sub" data-a="start">뒤로</button><button class="go">이어하기</button></div></form></section>`}</main>`,
 
@@ -227,7 +207,7 @@ function finish() {
   if (pass) { me.stars[r.g] = Math.max(st, me.stars[r.g] || 0); if (!old) { me.pos++; me.att = 1; me.miss = null; me.rv = null; } }
   else if (!old) { me.att++; me.miss = miss; me.rv = item({g:r.g, items:miss, i:0}); }
   else me.rx = item({g:r.g, items:miss, i:0});
-  me.run = null; save(); report(o); go('result', {u:r.g >> 2, o});
+  me.run = null; save(); go('result', {u:r.g >> 2, o});
 }
 function item(v) { const it = pool(v.g)[v.items[v.i]]; Object.assign(v, {step:'card', hint:0, n:0, wrong:[], msg:''});
   if (v.g % 4 === 1) v.order = mix(it.ch.length);
