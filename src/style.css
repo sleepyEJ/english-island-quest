@@ -137,3 +137,5 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .doors .alt{background:var(--paper);box-shadow:0 5px 0 rgba(0,70,80,.25)}
 .two{display:grid;grid-template-columns:1fr 1.5fr;gap:12px}
 @media(max-width:600px){.doors,.two{grid-template-columns:1fr}.doors{gap:16px}.doors .go{min-height:84px}}
+.mine details{margin-top:2px}.mine summary{cursor:pointer;display:inline-block;padding:10px 12px;min-height:44px;text-decoration:underline;text-underline-offset:4px}
+.long{font-size:18px;letter-spacing:1px;overflow-wrap:anywhere}.mine details p{margin-bottom:8px}

@@ -32,7 +32,13 @@ const isT = () => location.hash === '#teacher';
 let me = null, view = {s:'start'};
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
 const save = () => { if (me !== teacher) store(); };
-/* 이어하기 코드: 통과한 단계 수, 단계별 별(1~3개), 학생 고유 번호를 담습니다. 검사 값에 닉네임을 섞어 닉네임이 다르면 열리지 않습니다.
+/* 이어하기 코드(5자리, 예: K4827): 닉네임과 학생 고유 번호로 정해져 진도가 나가도 바뀌지 않습니다. 이 기기에 저장된 기록을 찾는 데만 씁니다.
+   같은 닉네임이라도 고유 번호가 다르면 코드가 다릅니다. 헷갈리는 I, O는 쓰지 않습니다. */
+const AZ = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const pin = p => { let h = 7; for (const c of plain(p.name)) h = (h * 131 + c.codePointAt(0)) % 1000003; const n = (h * 7919 + p.no * 104729) % 240000; return AZ[n / 10000 | 0] + String(n % 10000).padStart(4, '0'); };
+const byPin = (name, t) => { const c = t.toUpperCase().replace(/[\s-]/g, ''); if (c.length !== 5) return; const k = c[0] + c.slice(1).replace(/O/g, '0').replace(/[IL]/g, '1');
+  return db.people.find(p => plain(p.name) === plain(name) && pin(p) === k); };
+/* 다른 기기로 옮기는 코드: 통과한 단계 수, 단계별 별(1~3개), 학생 고유 번호를 담습니다. 검사 값에 닉네임을 섞어 닉네임이 다르면 열리지 않습니다.
    헷갈리는 0, 1, I, L, O는 쓰지 않습니다. */
 const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', B = BigInt(ABC.length), CK = 967n, IDS = 961;
 const plain = n => n.normalize('NFC').replace(/\s/g, '').toLowerCase();
@@ -44,7 +50,7 @@ const readCode = (name, t) => { const c = t.toUpperCase().replace(/[\s-]/g, '');
   const no = Number(v % BigInt(IDS)); v /= BigInt(IDS); const pos = Number(v % BigInt(LAST + 1)); v /= BigInt(LAST + 1);
   const o = {no, pos, stars:{}}; for (let g = 0; g < pos; g++) { o.stars[g] = Number(v % 3n) + 1; v /= 3n; } return v === 0n ? o : null; };
 const newNo = () => { let n; do n = Math.random() * IDS | 0; while (db.people.some(p => p.no === n) && db.people.length < IDS); return n; };
-db.people.forEach(p => { if (!Number.isInteger(p.no)) p.no = newNo(); });
+if (db.people.filter(p => !Number.isInteger(p.no)).map(p => p.no = newNo()).length) store();
 
 try { localStorage.removeItem('eng6-outbox-v1'); } catch {}   // 예전 판이 보내려고 쌓아 둔 결과를 지웁니다.
 
@@ -101,7 +107,7 @@ function draw() {
   if (view.s === 'quiz' && me.run.done || view.s === 'review' && rvw()?.msg) { const e = [...app.querySelectorAll('.fb, .act')].pop(); const b = e.getBoundingClientRect().bottom - innerHeight + 14; if (b > 0) scrollBy({top:b}); }
 }
 const back = (act, t) => `<button class="sub" data-a="${act}">${t}</button>`;
-const codeBox = () => `<p class="mine">내 이어하기 코드 <b class="code">${mkCode(me)}</b> 다음에 닉네임과 함께 입력해야 하니 꼭 적어 두세요.</p>`;
+const codeBox = move => `<div class="mine"><p>내 이어하기 코드 <b class="code">${pin(me)}</b> 이 기기에서 닉네임과 함께 입력하면 이어집니다.</p>${move ? `<details><summary>다른 기기로 옮기기</summary><p>다른 기기의 이어하기에서 닉네임과 아래의 긴 코드를 입력하세요.<br>긴 코드는 진도가 나갈 때마다 바뀌므로 옮기기 직전에 확인하세요.</p><p><b class="long">${mkCode(me)}</b></p></details>` : ''}</div>`;
 const nStars = p => Object.values(p.stars).reduce((a, b) => a + b, 0);
 const where = pos => pos >= LAST ? '12단원까지 모두 통과' : `${(pos >> 2) + 1}단원 ${STAGE[pos % 4].n}`;
 
@@ -109,13 +115,13 @@ const SCREEN = {
 start: () => `<header class="hero">${HERO}<h1>영어 섬 탐험</h1></header><main class="wrap">${!view.m ? `<div class="doors"><button class="go" data-a="open" data-v="new">새로 시작하기</button><button class="go alt" data-a="open" data-v="resume">이어하기</button></div>`
 : view.m === 'new' ? `<section class="panel"><h2>새로 시작하기</h2>
 <form data-f="new"><label for="nw" style="margin-top:14px">닉네임(닉네임은 한글 4글자, 영문이나 숫자 8글자까지 쓸 수 있습니다.)</label><input id="nw" autocomplete="off" required data-focus>${view.err ? `<p class="fb no" role="alert">${view.err}</p>` : ''}<div class="row end act"><button type="button" class="sub" data-a="start">뒤로</button><button class="go">${view.dup ? '그래도 새로 시작하기' : '출발하기'}</button></div></form></section>`
-: `<section class="panel"><h2>이어하기</h2><p style="margin:4px 0 14px">닉네임과 이어하기 코드가 모두 맞아야 내 기록이 열립니다.</p>
+: `<section class="panel"><h2>이어하기</h2><p style="margin:4px 0 14px">닉네임과 이어하기 코드(예: K4827)가 모두 맞아야 내 기록이 열립니다.</p>
 <form data-f="resume"><div class="two"><div><label for="nm">닉네임</label><input id="nm" maxlength="12" autocomplete="off" required data-focus></div><div><label for="cd">이어하기 코드</label><input id="cd" maxlength="34" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" required></div></div>${view.err ? `<p class="fb no" role="alert">${view.err}</p>` : ''}<div class="row end act"><button type="button" class="sub" data-a="start">뒤로</button><button class="go">이어하기</button></div></form></section>`}</main>`,
 
 students: () => `<main class="wrap"><div class="row" style="margin-bottom:14px">${back('map', '지도로')}</div><section class="panel"><h1 style="font-size:30px">이 기기의 학생 기록</h1><p style="margin:6px 0 14px">코드를 잊은 학생에게 알려 주세요. 다른 기기의 기록은 보이지 않습니다.</p>
-${db.people.length ? `<div class="people">${db.people.map(p => `<div class="person"><div class="pick"><b>${esc(p.name)}</b>${where(p.pos)}<br>${mkCode(p)}</div><button class="del" data-a="del" data-v="${p.id}">${view.del === p.id ? '정말 삭제' : '삭제'}</button></div>`).join('')}</div>` : '<p>아직 기록이 없습니다.</p>'}</section></main>`,
+${db.people.length ? `<div class="people">${db.people.map(p => `<div class="person"><div class="pick"><b>${esc(p.name)}</b>${where(p.pos)}<br>이어하기 코드 <b class="code">${pin(p)}</b><br>다른 기기로 옮기는 코드 <span class="long">${mkCode(p)}</span></div><button class="del" data-a="del" data-v="${p.id}">${view.del === p.id ? '정말 삭제' : '삭제'}</button></div>`).join('')}</div>` : '<p>아직 기록이 없습니다.</p>'}</section></main>`,
 
-map: () => `<header class="top"><h1>${esc(me.name)}의 탐험 지도</h1><div class="row"><span>${where(me.pos)} · 별 ${nStars(me)} / ${LAST * 3}</span>${me.pos >= LAST && me !== teacher ? back('cert', '완주 증서') : ''}${me === teacher ? back('students', '학생 기록') : ''}${back('start', '처음 화면')}</div></header>${me === teacher ? '' : codeBox()}
+map: () => `<header class="top"><h1>${esc(me.name)}의 탐험 지도</h1><div class="row"><span>${where(me.pos)} · 별 ${nStars(me)} / ${LAST * 3}</span>${me.pos >= LAST && me !== teacher ? back('cert', '완주 증서') : ''}${me === teacher ? back('students', '학생 기록') : ''}${back('start', '처음 화면')}</div></header>${me === teacher ? '' : codeBox(true)}
 <main style="flex:1;padding-bottom:30px"><div class="map"></div></main>`,
 
 unit: () => { const u = view.u, U = UNITS[u]; return `<main class="wrap"><div class="row" style="justify-content:space-between;margin-bottom:14px">${back('map', '지도로')}${back('study', '낱말과 문장 미리 보기')}</div><section class="panel"><div class="uhead"><div><p>${u + 1}단원</p><h1>${T(U.t)}</h1><p>${U.k}</p></div>${isle(u)}</div><ol class="steps">${STAGE.map((S, s) => { const g = u * 4 + s, on = g === me.pos, ok = g < me.pos;
@@ -238,8 +244,9 @@ const FORM = {
     if (bytes(name) > NAME) { go('start', {m:'new', err:'닉네임이 너무 깁니다. 한글 4글자, 영문이나 숫자 8글자 이하로 쓰세요.'}); app.querySelector('#nw').value = name; return; }
     if (view.dup !== plain(name) && db.people.some(p => plain(p.name) === plain(name))) { go('start', {m:'new', dup:plain(name), err:'이 기기에 같은 닉네임의 기록이 있습니다. 내 기록이라면 뒤로 가서 이어하기를 고르세요. 닉네임만 같은 다른 사람이라면 버튼을 한 번 더 누르세요.'}); app.querySelector('#nw').value = name; return; }
     const p = {id:Date.now().toString(36), no:newNo(), name, pos:0, stars:{}, att:1, miss:null, rv:null, run:null}; db.people.push(p); enter(p); },
-  resume(f) { const name = f.nm.value.trim(), c = f.cd.value, got = readCode(name, c);
-    if (!got) { go('start', {m:'resume', err:'닉네임과 코드가 맞지 않습니다. 처음에 쓴 닉네임과 코드를 다시 확인하세요. 코드를 잊었다면 선생님께 말씀드리세요.'}); app.querySelector('#nm').value = name; app.querySelector('#cd').value = c; return; }
+  resume(f) { const name = f.nm.value.trim(), c = f.cd.value, own = byPin(name, c); if (own) return enter(own);
+    const got = readCode(name, c);
+    if (!got) { go('start', {m:'resume', err:'닉네임과 코드가 맞지 않습니다. 처음에 쓴 닉네임과 코드를 다시 확인하세요. 코드를 잊었다면 선생님께 말씀드리세요. 다른 기기에서 하던 기록은 그 기기의 “다른 기기로 옮기기”에 나오는 긴 코드로 열 수 있습니다.'}); app.querySelector('#nm').value = name; app.querySelector('#cd').value = c; return; }
     /* 이 기기에 기록이 있으면 더 앞선 진도로 엽니다. 별은 많은 쪽을 남깁니다. */
     let p = db.people.find(p => p.no === got.no && plain(p.name) === plain(name));
     if (!p) { p = {id:Date.now().toString(36), name, ...got, att:1, miss:null, rv:null, run:null}; db.people.push(p); }
