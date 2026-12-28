@@ -112,7 +112,7 @@ const nStars = p => Object.values(p.stars).reduce((a, b) => a + b, 0);
 const where = pos => pos >= LAST ? '12단원까지 모두 통과' : `${(pos >> 2) + 1}단원 ${STAGE[pos % 4].n}`;
 
 const SCREEN = {
-start: () => `<header class="hero">${HERO}<h1><span>English Island</span> <span>for 6th grade</span></h1></header><main class="wrap">${!view.m ? `<div class="doors"><button class="go" data-a="open" data-v="new">새로 시작하기</button><button class="go alt" data-a="open" data-v="resume">이어하기</button></div>`
+start: () => `<header class="hero">${HERO}<h1><span>English Island</span> <span>for 6th Grade</span></h1></header><main class="wrap">${!view.m ? `<div class="doors"><button class="go" data-a="open" data-v="new">새로 시작하기</button><button class="go alt" data-a="open" data-v="resume">이어하기</button></div>`
 : view.m === 'new' ? `<section class="panel"><h2>새로 시작하기</h2>
 <form data-f="new"><label for="nw" style="margin-top:14px">닉네임(닉네임은 한글 4글자, 영문이나 숫자 8글자까지 쓸 수 있습니다.)</label><input id="nw" autocomplete="off" required data-focus>${view.err ? `<p class="fb no" role="alert">${view.err}</p>` : ''}<div class="row end act"><button type="button" class="sub" data-a="start">뒤로</button><button class="go">${view.dup ? '그래도 새로 시작하기' : '출발하기'}</button></div></form></section>`
 : `<section class="panel"><h2>이어하기</h2><p style="margin:4px 0 14px">닉네임과 이어하기 코드(예: K4827)가 모두 맞아야 내 기록이 열립니다.</p>

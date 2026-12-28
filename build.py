@@ -21,7 +21,7 @@ for n in('Maplestory Light.ttf','Maplestory Bold.ttf','CookieRun Bold.ttf'):
     cm=TTFont(F+n).getBestCmap();print(n,'없는 글자:',''.join(sorted(c for c in body if ord(c) not in cm)))
 html=f'''<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>English Island for 6th grade</title>
+<title>English Island for 6th Grade</title>
 <meta name="claude:search" content="초등학교 6학년 영어 1~12단원 복습 게임입니다. 단어, 문장 배열하기, 문장 뜻 맞히기, 문장 쓰기의 4단계를 통과하며 여우와 배를 타고 섬 12개를 차례로 탐험합니다. 통과하지 못하면 힌트가 있는 복습을 한 뒤 다시 도전합니다. English review quiz game, vocabulary and sentence practice.">
 <style>
 {css}
