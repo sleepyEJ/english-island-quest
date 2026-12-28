@@ -22,21 +22,27 @@ const range = n => [...Array(n).keys()];
 
 /* ── 저장: 이 기기의 브라우저에만 남습니다 ── */
 const KEY = 'eng6-islands-v1';
-let db = {people:[], last:null};
+let db = {people:[]};
 try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.people)) db = d; } catch {}
+const tab = {get:() => { try { return sessionStorage.getItem(KEY); } catch { return null; } }, set:id => { try { id ? sessionStorage.setItem(KEY, id) : sessionStorage.removeItem(KEY); } catch {} }};
 const teacher = {id:'t', name:'교사용 미리 보기', pos:LAST, stars:{}, att:1};
 const isT = () => location.hash === '#teacher';
 let me = null, view = {s:'start'};
-const save = () => { if (me !== teacher) try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
-/* 이어하기 코드: 통과한 단계 수와 단계별 별(1~3개)을 담습니다. 헷갈리는 0, 1, I, L, O는 쓰지 않습니다. */
-const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', B = BigInt(ABC.length), CK = 967n;
-const check = v => (v * 7919n + 523n) % CK;
-const mkCode = p => { let v = 0n; for (let g = p.pos - 1; g >= 0; g--) v = v * 3n + BigInt((p.stars[g] || 1) - 1); v = v * BigInt(LAST + 1) + BigInt(p.pos);
-  let n = v * CK + check(v), c = ''; while (n) { c = ABC[Number(n % B)] + c; n /= B; } return c.padStart(4, ABC[0]).match(/.{1,4}/g).join('-'); };
-const readCode = t => { const c = t.toUpperCase().replace(/[\s-]/g, '');
-  if (c.length >= 4 && [...c].every(x => ABC.includes(x))) { let n = 0n; for (const x of c) n = n * B + BigInt(ABC.indexOf(x)); let v = n / CK;
-    if (n % CK === check(v)) { const pos = Number(v % BigInt(LAST + 1)); v /= BigInt(LAST + 1); const o = {pos, stars:{}}; for (let g = 0; g < pos; g++) { o.stars[g] = Number(v % 3n) + 1; v /= 3n; } if (v === 0n) return o; } }
-  return null; };
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
+const save = () => { if (me !== teacher) store(); };
+/* 이어하기 코드: 통과한 단계 수, 단계별 별(1~3개), 학생 고유 번호를 담습니다. 검사 값에 이름을 섞어 이름이 다르면 열리지 않습니다.
+   헷갈리는 0, 1, I, L, O는 쓰지 않습니다. */
+const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', B = BigInt(ABC.length), CK = 967n, IDS = 961;
+const plain = n => n.normalize('NFC').replace(/\s/g, '').toLowerCase();
+const check = (v, name) => { let h = 7n; for (const c of plain(name)) h = (h * 131n + BigInt(c.codePointAt(0))) % 1000003n; return (v * 7919n + h) % CK; };
+const mkCode = p => { let v = 0n; for (let g = p.pos - 1; g >= 0; g--) v = v * 3n + BigInt((p.stars[g] || 1) - 1); v = (v * BigInt(LAST + 1) + BigInt(p.pos)) * BigInt(IDS) + BigInt(p.no);
+  let n = v * CK + check(v, p.name), c = ''; while (n) { c = ABC[Number(n % B)] + c; n /= B; } return c.padStart(6, ABC[0]).match(/.{1,4}/g).join('-'); };
+const readCode = (name, t) => { const c = t.toUpperCase().replace(/[\s-]/g, ''); if (c.length < 6 || ![...c].every(x => ABC.includes(x))) return null;
+  let n = 0n; for (const x of c) n = n * B + BigInt(ABC.indexOf(x)); let v = n / CK; if (n % CK !== check(v, name)) return null;
+  const no = Number(v % BigInt(IDS)); v /= BigInt(IDS); const pos = Number(v % BigInt(LAST + 1)); v /= BigInt(LAST + 1);
+  const o = {no, pos, stars:{}}; for (let g = 0; g < pos; g++) { o.stars[g] = Number(v % 3n) + 1; v /= 3n; } return v === 0n ? o : null; };
+const newNo = () => { let n; do n = Math.random() * IDS | 0; while (db.people.some(p => p.no === n) && db.people.length < IDS); return n; };
+db.people.forEach(p => { if (!Number.isInteger(p.no)) p.no = newNo(); });
 
 /* ── 발음 듣기 ── */
 const synth = window.speechSynthesis;
@@ -91,18 +97,24 @@ function draw() {
   if (view.s === 'quiz' && me.run.done || view.s === 'review' && rvw()?.msg) { const e = [...app.querySelectorAll('.fb, .act')].pop(); const b = e.getBoundingClientRect().bottom - innerHeight + 14; if (b > 0) scrollBy({top:b}); }
 }
 const back = (act, t) => `<button class="sub" data-a="${act}">${t}</button>`;
+const codeBox = () => `<p class="mine">내 이어하기 코드 <b class="code">${mkCode(me)}</b> 다음에 이름과 함께 입력해야 하니 꼭 적어 두세요.</p>`;
 const nStars = p => Object.values(p.stars).reduce((a, b) => a + b, 0);
 const where = pos => pos >= LAST ? '12단원까지 모두 통과' : `${(pos >> 2) + 1}단원 ${STAGE[pos % 4].n}`;
 
 const SCREEN = {
 start: () => `<header class="hero">${HERO}<h1>영어 섬 탐험</h1></header><main class="wrap"><section class="panel">
-${db.people.length ? `<h2>누가 탐험합니까?</h2><div class="people">${db.people.map(p => `<div class="person"><button class="pick" data-a="pick" data-v="${p.id}"><b>${esc(p.name)}</b>${where(p.pos)}</button><button class="del" data-a="del" data-v="${p.id}">${view.del === p.id ? '정말 삭제' : '삭제'}</button></div>`).join('')}</div>` : ''}
-<h2>새로 시작하기</h2><p style="margin:4px 0 14px">6학년 영어 12개 단원을 섬 12개로 옮겼습니다. 섬마다 4단계를 통과하면 다음 섬으로 갑니다.</p>
-<form class="new" data-f="new"><div><label for="nm">이름 또는 번호</label><input id="nm" maxlength="12" autocomplete="off" required></div><div><label for="cd">이어하기 코드(있을 때만)</label><input id="cd" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false"></div><button class="go">출발하기</button></form>
-${view.err ? `<p class="hint" role="alert">${view.err}</p>` : ''}</section></main>`,
+<h2>이어서 하기</h2><p style="margin:4px 0 14px">이름과 이어하기 코드가 모두 맞아야 내 기록이 열립니다.</p>
+<form class="new" data-f="resume"><div><label for="nm">이름</label><input id="nm" maxlength="12" autocomplete="off" required></div><div><label for="cd">이어하기 코드</label><input id="cd" maxlength="34" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" required></div><button class="go">이어서 하기</button></form>
+${view.err ? `<p class="fb no" role="alert">${view.err}</p>` : ''}</section>
+<section class="panel" style="margin-top:20px"><h2>처음 시작하기</h2><p style="margin:4px 0 14px">6학년 영어 12개 단원을 섬 12개로 옮겼습니다. 섬마다 4단계를 통과하면 다음 섬으로 갑니다.</p>
+<form class="new one" data-f="new"><div><label for="nw">이름</label><input id="nw" maxlength="12" autocomplete="off" required></div><button class="go">${view.dup ? '그래도 새로 시작하기' : '새로 시작하기'}</button></form>
+${view.dup ? `<p class="fb no" role="alert">이 기기에 같은 이름의 기록이 있습니다. 내 기록이라면 위에서 코드로 이어서 하세요. 이름만 같은 다른 사람이라면 버튼을 한 번 더 누르세요.</p>` : ''}</section></main>`,
 
-map: () => `<header class="top"><h1>${esc(me.name)}의 탐험 지도</h1><div class="row"><span>${where(me.pos)} · 별 ${nStars(me)} / ${LAST * 3}</span>${me.pos >= LAST && me !== teacher ? back('cert', '완주 증서') : ''}${back('start', '처음 화면')}</div></header>
-<main style="flex:1;padding-bottom:30px"><div class="map"></div>${me === teacher ? '' : `<p style="text-align:center;padding:0 16px">다른 기기에서 이어서 하려면 아래 코드를 적어 두세요. 진도와 별이 함께 이어집니다.<br><b class="code">${mkCode(me)}</b></p>`}</main>`,
+students: () => `<main class="wrap"><div class="row" style="margin-bottom:14px">${back('map', '지도로')}</div><section class="panel"><h1 style="font-size:30px">이 기기의 학생 기록</h1><p style="margin:6px 0 14px">코드를 잊은 학생에게 알려 주세요. 다른 기기의 기록은 보이지 않습니다.</p>
+${db.people.length ? `<div class="people">${db.people.map(p => `<div class="person"><div class="pick"><b>${esc(p.name)}</b>${where(p.pos)}<br>${mkCode(p)}</div><button class="del" data-a="del" data-v="${p.id}">${view.del === p.id ? '정말 삭제' : '삭제'}</button></div>`).join('')}</div>` : '<p>아직 기록이 없습니다.</p>'}</section></main>`,
+
+map: () => `<header class="top"><h1>${esc(me.name)}의 탐험 지도</h1><div class="row"><span>${where(me.pos)} · 별 ${nStars(me)} / ${LAST * 3}</span>${me.pos >= LAST && me !== teacher ? back('cert', '완주 증서') : ''}${me === teacher ? back('students', '학생 기록') : ''}${back('start', '처음 화면')}</div></header>${me === teacher ? '' : codeBox()}
+<main style="flex:1;padding-bottom:30px"><div class="map"></div></main>`,
 
 unit: () => { const u = view.u, U = UNITS[u]; return `<main class="wrap"><div class="row" style="justify-content:space-between;margin-bottom:14px">${back('map', '지도로')}${back('study', '낱말과 문장 미리 보기')}</div><section class="panel"><div class="uhead"><div><p>${u + 1}단원</p><h1>${T(U.t)}</h1><p>${U.k}</p></div>${isle(u)}</div><ol class="steps">${STAGE.map((S, s) => { const g = u * 4 + s, on = g === me.pos, ok = g < me.pos;
   const st = me.stars[g], info = ok ? (st ? stars(st) : '통과했습니다.') : on ? (`${me.att}차 도전 · ${COUNT}문제 중 ${needN(me.att)}문제 이상 맞히면 통과`) : '앞 단계를 통과하면 열립니다.';
@@ -136,7 +148,7 @@ result: () => { const o = view.o, u = o.g >> 2, s = o.g % 4, P = pool(o.g), pct 
   const btn = o.pass ? (o.old ? `<button class="go" data-a="unit" data-focus>단원으로</button>` : o.g + 1 >= LAST ? `<button class="go" data-a="cert" data-focus>완주 증서 보기</button>` : end ? `<button class="go" data-a="map" data-focus>다음 섬으로</button>` : `<button class="go" data-a="play" data-v="${o.g + 1}" data-focus>다음 단계로</button>`) : `<button class="go" data-a="review" data-focus>복습하기</button><button class="go alt" data-a="play" data-v="${o.g}">바로 재도전</button>`;
   return `<main class="wrap"><section class="panel res"><p>${u + 1}단원 · ${STAGE[s].n} · ${o.old ? '다시 하기' : o.att + '차 도전'}</p><h1>${title}</h1>${o.pass ? stars(o.st) : ''}<p class="big">${o.ok} / ${COUNT}</p>
 <div class="meter" role="img" aria-label="정답률 ${pct}%, 통과 기준 ${o.need}%"><i style="width:${pct}%"></i><u style="left:${o.need}%"></u><span style="left:${o.need}%">통과 기준 ${o.need}%</span></div>
-${nx ? `<p class="next">${nx}</p>` : ''}${o.miss.length ? `<h2 style="text-align:left">틀린 문제</h2><ul class="list" style="text-align:left">${o.miss.map(k => `<li><span><b>${T(P[k].en)}</b><br>${T(P[k].ko)}</span>${ear(P[k].en)}</li>`).join('')}</ul>` : ''}
+${nx ? `<p class="next">${nx}</p>` : ''}${o.pass && me !== teacher ? codeBox() : ''}${o.miss.length ? `<h2 style="text-align:left">틀린 문제</h2><ul class="list" style="text-align:left">${o.miss.map(k => `<li><span><b>${T(P[k].en)}</b><br>${T(P[k].ko)}</span>${ear(P[k].en)}</li>`).join('')}</ul>` : ''}
 <div class="row mid">${o.pass ? back('unit', '단원 보기') : ''}${btn}</div></section></main>`; },
 
 review: () => { const v = me.rv || me.rx, g = v.g, s = g % 4, it = pool(g)[v.items[v.i]], tip = s ? UNITS[g >> 2].tips[it.tip] : '';
@@ -200,12 +212,11 @@ function item(v) { const it = pool(v.g)[v.items[v.i]]; Object.assign(v, {step:'c
   if (v.g % 4 === 2) { const k = it.ch.find(c => c.key).ko; v.opts = shuffle([k, ...shuffle([...new Set(pool(v.g).flatMap(s => s.ch.filter(c => c.key).map(c => c.ko)))].filter(x => x !== k)).slice(0, 3)]); }
   return v; }
 const rvw = () => me.rv && view.s === 'review' ? me.rv : me.rx;
-function enter(p) { me = p; db.last = p.id; save(); if (p.run) go('quiz', {u:p.run.g >> 2}); else go('map'); }
+function enter(p) { me = p; tab.set(p.id); save(); if (p.run) go('quiz', {u:p.run.g >> 2}); else go('map'); }
 
 const ACT = {
-  start() { me = null; go('start'); }, map() { go('map'); }, unit() { go('unit', {u:view.u ?? 0}); }, study() { go('study', {u:view.u}); }, cert() { go('cert'); },
-  pick(v) { enter(db.people.find(p => p.id === v)); },
-  del(v) { if (view.del === v) { db.people = db.people.filter(p => p.id !== v); save(); go('start'); } else go('start', {del:v}); },
+  start() { if (me === teacher) { history.replaceState(null, '', location.pathname); } me = null; tab.set(null); go('start'); }, students() { go('students'); }, map() { go('map'); }, unit() { go('unit', {u:view.u ?? 0}); }, study() { go('study', {u:view.u}); }, cert() { go('cert'); },
+  del(v) { if (me !== teacher) return; if (view.del === v) { db.people = db.people.filter(p => p.id !== v); store(); go('students'); } else go('students', {del:v}); },
   isle(v) { if (v * 4 <= me.pos) go('unit', {u:+v}); else toast(`${v}단원을 먼저 통과해야 합니다.`); },
   play(v) { v = +v; if (v > me.pos) return; if (v === me.pos) me.rv = null; me.rx = null; if (!me.run || me.run.g !== v) me.run = newRun(v); save(); go('quiz', {u:v >> 2}); },
   choose(v) { const r = me.run, q = r.qs[r.i]; if (r.done) return; q.ans = +v; answer(q.ans === q.k); },
@@ -221,9 +232,16 @@ const ACT = {
   rnext() { const v = rvw(); if (v.i + 1 < v.items.length) { v.i++; item(v); save(); draw(); } else { const g = v.g; me.rv === v ? me.rv = null : me.rx = null; save(); go('unit', {u:g >> 2}); if (g === me.pos) toast(`복습을 마쳤습니다. 이번에는 ${needN(me.att)}문제 이상 맞히면 통과합니다.`); } }
 };
 const FORM = {
-  new(f) { const name = f.nm.value.trim(), c = f.cd.value.trim(), from = c ? readCode(c) : {pos:0, stars:{}}; if (!name) return;
-    if (!from) { go('start', {err:'이어하기 코드가 맞지 않습니다. 글자를 하나씩 다시 확인하세요.'}); app.querySelector('#nm').value = name; app.querySelector('#cd').value = c; return; }
-    const p = {id:Date.now().toString(36), name, ...from, att:1, miss:null, rv:null, run:null}; db.people.push(p); enter(p); },
+  new(f) { const name = f.nw.value.trim(); if (!name) return;
+    if (view.dup !== plain(name) && db.people.some(p => plain(p.name) === plain(name))) { go('start', {dup:plain(name)}); app.querySelector('#nw').value = name; return; }
+    const p = {id:Date.now().toString(36), no:newNo(), name, pos:0, stars:{}, att:1, miss:null, rv:null, run:null}; db.people.push(p); enter(p); },
+  resume(f) { const name = f.nm.value.trim(), c = f.cd.value, got = readCode(name, c);
+    if (!got) { go('start', {err:'이름과 코드가 맞지 않습니다. 처음에 쓴 이름과 코드를 다시 확인하세요. 코드를 잊었다면 선생님께 말씀드리세요.'}); app.querySelector('#nm').value = name; app.querySelector('#cd').value = c; return; }
+    /* 이 기기에 기록이 있으면 더 앞선 진도로 엽니다. 별은 많은 쪽을 남깁니다. */
+    let p = db.people.find(p => p.no === got.no && plain(p.name) === plain(name));
+    if (!p) { p = {id:Date.now().toString(36), name, ...got, att:1, miss:null, rv:null, run:null}; db.people.push(p); }
+    else { if (got.pos > p.pos) Object.assign(p, {pos:got.pos, att:1, miss:null, rv:null, run:null}); for (const g in got.stars) p.stars[g] = Math.max(p.stars[g] || 0, got.stars[g]); }
+    enter(p); },
   write(f) { const r = me.run, q = r.qs[r.i]; if (r.done) return; const t = f.wr.value.trim(); if (!t) return toast('문장을 쓴 뒤 확인을 누르세요.'); q.text = t; answer(same(t, pool(r.g)[q.k].en)); },
   fill(f) { const v = rvw(), t = f.fi.value.trim(), a = target(v); if (!t) return; if (same(t, a)) v.step = 'ok'; else { v.hint = Math.min(a.length, v.hint + 2); v.msg = '철자나 순서가 다릅니다. 앞 글자 힌트를 더 보여 드립니다.'; } save(); draw(); }
 };
@@ -231,7 +249,7 @@ app.addEventListener('click', e => { const s = e.target.closest('[data-say]'); i
 app.addEventListener('submit', e => { e.preventDefault(); FORM[e.target.dataset.f](e.target); });
 app.addEventListener('input', e => { if (e.target.id === 'wr' && me?.run) { me.run.qs[me.run.i].text = e.target.value; save(); } });
 addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return; if (/^[1-4]$/.test(e.key)) { const b = app.querySelectorAll('.opt')[e.key - 1]; if (b && !b.disabled) b.click(); } });
-function boot() { if (isT()) { me = teacher; go('map'); } else { me = null; const p = db.people.find(p => p.id === db.last); if (p && p.run) enter(p); else go('start'); } }
+function boot() { if (isT()) { me = teacher; go('map'); } else { me = null; const p = db.people.find(p => p.id === tab.get()); if (p) enter(p); else go('start'); } }
 addEventListener('hashchange', boot);
 boot();
 }

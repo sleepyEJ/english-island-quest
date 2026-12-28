@@ -130,3 +130,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* 휴대폰: 자판이 올라와도 문제와 입력 칸이 함께 보이도록 줄입니다. */
 @media(max-width:600px){.wrap{padding-top:10px}.panel{padding:16px;border-radius:20px}.pair{grid-template-columns:1fr 1fr}.pair .go{padding:12px 8px}.bar{height:66px;margin-top:0}.bar i{width:16px;height:16px;margin-left:-8px;border-width:2px}.bar i.x::after{top:4.5px}.bar>div{bottom:18px!important;width:46px!important;margin-left:-23px!important}.bar>div svg{width:46px;height:43px}.stat{margin-bottom:8px}.ask{margin:6px 0 12px}.slots{margin-bottom:8px;font-size:17px;gap:4px 12px}.slots span{height:28px}.slots small{font-size:18px}.opt{min-height:56px;padding:10px 14px}.act{margin-top:14px}.res .big{font-size:60px}.top{padding-block:10px}.top h1{font-size:22px}}
 @media(max-width:600px){.ask,.fill{scroll-margin-top:10px}.write{padding-bottom:50vh}}
+.new.one{grid-template-columns:1fr auto}
+.fb.no[role=alert]{margin-top:14px}
+.person .pick{padding:12px 16px}
+.mine{background:var(--paper);text-align:center;padding:8px 16px}
+.res .mine{background:var(--foam);border-radius:18px;margin:18px 0}
+.mine .code{display:inline-block;margin:0 8px;font-size:22px}
+@media(max-width:600px){.new.one{grid-template-columns:1fr}}
