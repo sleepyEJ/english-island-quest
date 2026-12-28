@@ -32,7 +32,6 @@ em,.key{font-style:normal;font-family:var(--head);color:var(--coral)}
 .person .del{padding:0 14px;border-left:2px solid var(--paper)}
 label{display:block;margin-bottom:6px}
 input{width:100%;height:52px;border:3px solid var(--ink);border-radius:14px;padding:0 14px;background:#fff;font-size:19px}
-.new{display:grid;grid-template-columns:2fr 1fr auto;gap:12px;align-items:end}
 
 /* 지도 */
 .top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:12px max(16px,3vw);background:var(--foam)}
@@ -111,16 +110,14 @@ mark{background:none;font-family:var(--head);color:var(--coral);text-decoration:
 .hint h3{font-size:18px}
 .fill{font-size:22px;margin:12px 0 16px;font-weight:700}
 .fill u{text-decoration:none;border-bottom:3px solid #000;padding:0 4px;letter-spacing:2px}
-@media(max-width:600px){.uhead{grid-template-columns:minmax(0,1fr) 100px}.steps li{grid-template-columns:44px minmax(0,1fr)}.steps .no{width:44px;height:44px}.steps li>:nth-child(3){grid-column:1/-1}.steps li>button{width:100%}.new{grid-template-columns:1fr}.isle,.isle svg.i{width:148px}.isle{margin-left:-74px}.isle svg.i{height:113px}.isle .hd{font-size:17px}.isle span{font-size:15px}.act .go{flex:1}}
+@media(max-width:600px){.uhead{grid-template-columns:minmax(0,1fr) 100px}.steps li{grid-template-columns:44px minmax(0,1fr)}.steps .no{width:44px;height:44px}.steps li>:nth-child(3){grid-column:1/-1}.steps li>button{width:100%}.isle,.isle svg.i{width:148px}.isle{margin-left:-74px}.isle svg.i{height:113px}.isle .hd{font-size:17px}.isle span{font-size:15px}.act .go{flex:1}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .bar{height:84px;margin-top:4px}
 .isle span{background:var(--sea);width:max-content;margin:0 auto;padding:0 6px;border-radius:8px}
 .isle.lock svg.i{opacity:1;filter:grayscale(.85) brightness(1.08)}
 .panel .sub{background:var(--foam)}
 .hint .say,.fb .say{background:var(--paper)}
-.new{grid-template-columns:1fr 1fr auto}
 .code{font-size:24px;letter-spacing:1px}
-@media(max-width:600px){.new{grid-template-columns:1fr}}
 .pair{display:grid;gap:12px}
 .panel .go.alt{background:var(--sand);box-shadow:0 5px 0 var(--sand2)}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -130,10 +127,13 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* 휴대폰: 자판이 올라와도 문제와 입력 칸이 함께 보이도록 줄입니다. */
 @media(max-width:600px){.wrap{padding-top:10px}.panel{padding:16px;border-radius:20px}.pair{grid-template-columns:1fr 1fr}.pair .go{padding:12px 8px}.bar{height:66px;margin-top:0}.bar i{width:16px;height:16px;margin-left:-8px;border-width:2px}.bar i.x::after{top:4.5px}.bar>div{bottom:18px!important;width:46px!important;margin-left:-23px!important}.bar>div svg{width:46px;height:43px}.stat{margin-bottom:8px}.ask{margin:6px 0 12px}.slots{margin-bottom:8px;font-size:17px;gap:4px 12px}.slots span{height:28px}.slots small{font-size:18px}.opt{min-height:56px;padding:10px 14px}.act{margin-top:14px}.res .big{font-size:60px}.top{padding-block:10px}.top h1{font-size:22px}}
 @media(max-width:600px){.ask,.fill{scroll-margin-top:10px}.write{padding-bottom:50vh}}
-.new.one{grid-template-columns:1fr auto}
 .fb.no[role=alert]{margin-top:14px}
 .person .pick{padding:12px 16px}
 .mine{background:var(--paper);text-align:center;padding:8px 16px}
 .res .mine{background:var(--foam);border-radius:18px;margin:18px 0}
 .mine .code{display:inline-block;margin:0 8px;font-size:22px}
-@media(max-width:600px){.new.one{grid-template-columns:1fr}}
+.doors{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:640px;margin:clamp(20px,6vh,60px) auto 0}
+.doors .go{font-size:clamp(24px,4vw,30px);min-height:104px;border-radius:24px}
+.doors .alt{background:var(--paper);box-shadow:0 5px 0 rgba(0,70,80,.25)}
+.two{display:grid;grid-template-columns:1fr 1.5fr;gap:12px}
+@media(max-width:600px){.doors,.two{grid-template-columns:1fr}.doors{gap:16px}.doors .go{min-height:84px}}

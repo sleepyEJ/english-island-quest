@@ -9,6 +9,7 @@ const STAGE = [
   {n:'문장 쓰기', d:'우리말을 보고 영어 문장을 직접 씁니다.', ask:'우리말에 맞는 영어 문장을 쓰세요.'}];
 const KEEP = /^(ABC|Hanok|Tuho|yakgwa|Hana|Amy|Uju|Mimi|Didi)$/;  // 쓰기에서 미리 보여 주는 고유한 이름
 const SHOWN = /["\d]/;
+const NAME = 8;                 // 이름 길이(바이트): 영문·숫자 1, 한글 2
 const LAST = UNITS.length * 4;
 
 /* ── 도구 ── */
@@ -18,6 +19,7 @@ const T = s => esc(s.replace(/'/g, '’').replace(/"([^"]*)"/g, '“$1”'));
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const need = att => PASS[Math.min(att, PASS.length) - 1];
 const needN = att => Math.ceil(COUNT * need(att) / 100);
+const bytes = t => [...t].reduce((n, c) => n + (c < '\x80' ? 1 : 2), 0);
 const range = n => [...Array(n).keys()];
 
 /* ── 저장: 이 기기의 브라우저에만 남습니다 ── */
@@ -88,7 +90,7 @@ function newRun(g) {
 let lastS = '';
 function go(s, o = {}) { view = {s, ...o}; draw(); }
 function draw() {
-  const key = view.s + (view.u ?? '') + (me?.run?.i ?? '') + (me?.rv ? me.rv.i + me.rv.step : '');
+  const key = view.s + (view.m ?? '') + (view.u ?? '') + (me?.run?.i ?? '') + (me?.rv ? me.rv.i + me.rv.step : '');
   app.innerHTML = SCREEN[view.s]();
   if (view.s === 'map') layMap();
   if (key !== lastS) { scrollTo(0, 0); lastS = key; }
@@ -102,13 +104,11 @@ const nStars = p => Object.values(p.stars).reduce((a, b) => a + b, 0);
 const where = pos => pos >= LAST ? '12단원까지 모두 통과' : `${(pos >> 2) + 1}단원 ${STAGE[pos % 4].n}`;
 
 const SCREEN = {
-start: () => `<header class="hero">${HERO}<h1>영어 섬 탐험</h1></header><main class="wrap"><section class="panel">
-<h2>이어서 하기</h2><p style="margin:4px 0 14px">이름과 이어하기 코드가 모두 맞아야 내 기록이 열립니다.</p>
-<form class="new" data-f="resume"><div><label for="nm">이름</label><input id="nm" maxlength="12" autocomplete="off" required></div><div><label for="cd">이어하기 코드</label><input id="cd" maxlength="34" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" required></div><button class="go">이어서 하기</button></form>
-${view.err ? `<p class="fb no" role="alert">${view.err}</p>` : ''}</section>
-<section class="panel" style="margin-top:20px"><h2>처음 시작하기</h2><p style="margin:4px 0 14px">6학년 영어 12개 단원을 섬 12개로 옮겼습니다. 섬마다 4단계를 통과하면 다음 섬으로 갑니다.</p>
-<form class="new one" data-f="new"><div><label for="nw">이름</label><input id="nw" maxlength="12" autocomplete="off" required></div><button class="go">${view.dup ? '그래도 새로 시작하기' : '새로 시작하기'}</button></form>
-${view.dup ? `<p class="fb no" role="alert">이 기기에 같은 이름의 기록이 있습니다. 내 기록이라면 위에서 코드로 이어서 하세요. 이름만 같은 다른 사람이라면 버튼을 한 번 더 누르세요.</p>` : ''}</section></main>`,
+start: () => `<header class="hero">${HERO}<h1>영어 섬 탐험</h1></header><main class="wrap">${!view.m ? `<div class="doors"><button class="go" data-a="open" data-v="new">새로 시작하기</button><button class="go alt" data-a="open" data-v="resume">이어하기</button></div>`
+: view.m === 'new' ? `<section class="panel"><h2>새로 시작하기</h2><p id="nh" style="margin:4px 0 14px">이름은 한글 4글자, 영문이나 숫자 8글자까지 쓸 수 있습니다.</p>
+<form data-f="new"><label for="nw">이름</label><input id="nw" autocomplete="off" aria-describedby="nh" required data-focus>${view.err ? `<p class="fb no" role="alert">${view.err}</p>` : ''}<div class="row end act"><button type="button" class="sub" data-a="start">뒤로</button><button class="go">${view.dup ? '그래도 새로 시작하기' : '출발하기'}</button></div></form></section>`
+: `<section class="panel"><h2>이어하기</h2><p style="margin:4px 0 14px">이름과 이어하기 코드가 모두 맞아야 내 기록이 열립니다.</p>
+<form data-f="resume"><div class="two"><div><label for="nm">이름</label><input id="nm" maxlength="12" autocomplete="off" required data-focus></div><div><label for="cd">이어하기 코드</label><input id="cd" maxlength="34" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" required></div></div>${view.err ? `<p class="fb no" role="alert">${view.err}</p>` : ''}<div class="row end act"><button type="button" class="sub" data-a="start">뒤로</button><button class="go">이어하기</button></div></form></section>`}</main>`,
 
 students: () => `<main class="wrap"><div class="row" style="margin-bottom:14px">${back('map', '지도로')}</div><section class="panel"><h1 style="font-size:30px">이 기기의 학생 기록</h1><p style="margin:6px 0 14px">코드를 잊은 학생에게 알려 주세요. 다른 기기의 기록은 보이지 않습니다.</p>
 ${db.people.length ? `<div class="people">${db.people.map(p => `<div class="person"><div class="pick"><b>${esc(p.name)}</b>${where(p.pos)}<br>${mkCode(p)}</div><button class="del" data-a="del" data-v="${p.id}">${view.del === p.id ? '정말 삭제' : '삭제'}</button></div>`).join('')}</div>` : '<p>아직 기록이 없습니다.</p>'}</section></main>`,
@@ -215,7 +215,7 @@ const rvw = () => me.rv && view.s === 'review' ? me.rv : me.rx;
 function enter(p) { me = p; tab.set(p.id); save(); if (p.run) go('quiz', {u:p.run.g >> 2}); else go('map'); }
 
 const ACT = {
-  start() { if (me === teacher) { history.replaceState(null, '', location.pathname); } me = null; tab.set(null); go('start'); }, students() { go('students'); }, map() { go('map'); }, unit() { go('unit', {u:view.u ?? 0}); }, study() { go('study', {u:view.u}); }, cert() { go('cert'); },
+  start() { if (me === teacher) { history.replaceState(null, '', location.pathname); } me = null; tab.set(null); go('start'); }, open(v) { go('start', {m:v}); }, students() { go('students'); }, map() { go('map'); }, unit() { go('unit', {u:view.u ?? 0}); }, study() { go('study', {u:view.u}); }, cert() { go('cert'); },
   del(v) { if (me !== teacher) return; if (view.del === v) { db.people = db.people.filter(p => p.id !== v); store(); go('students'); } else go('students', {del:v}); },
   isle(v) { if (v * 4 <= me.pos) go('unit', {u:+v}); else toast(`${v}단원을 먼저 통과해야 합니다.`); },
   play(v) { v = +v; if (v > me.pos) return; if (v === me.pos) me.rv = null; me.rx = null; if (!me.run || me.run.g !== v) me.run = newRun(v); save(); go('quiz', {u:v >> 2}); },
@@ -233,10 +233,11 @@ const ACT = {
 };
 const FORM = {
   new(f) { const name = f.nw.value.trim(); if (!name) return;
-    if (view.dup !== plain(name) && db.people.some(p => plain(p.name) === plain(name))) { go('start', {dup:plain(name)}); app.querySelector('#nw').value = name; return; }
+    if (bytes(name) > NAME) { go('start', {m:'new', err:'이름이 너무 깁니다. 한글 4글자, 영문이나 숫자 8글자 이하로 쓰세요.'}); app.querySelector('#nw').value = name; return; }
+    if (view.dup !== plain(name) && db.people.some(p => plain(p.name) === plain(name))) { go('start', {m:'new', dup:plain(name), err:'이 기기에 같은 이름의 기록이 있습니다. 내 기록이라면 뒤로 가서 이어하기를 고르세요. 이름만 같은 다른 사람이라면 버튼을 한 번 더 누르세요.'}); app.querySelector('#nw').value = name; return; }
     const p = {id:Date.now().toString(36), no:newNo(), name, pos:0, stars:{}, att:1, miss:null, rv:null, run:null}; db.people.push(p); enter(p); },
   resume(f) { const name = f.nm.value.trim(), c = f.cd.value, got = readCode(name, c);
-    if (!got) { go('start', {err:'이름과 코드가 맞지 않습니다. 처음에 쓴 이름과 코드를 다시 확인하세요. 코드를 잊었다면 선생님께 말씀드리세요.'}); app.querySelector('#nm').value = name; app.querySelector('#cd').value = c; return; }
+    if (!got) { go('start', {m:'resume', err:'이름과 코드가 맞지 않습니다. 처음에 쓴 이름과 코드를 다시 확인하세요. 코드를 잊었다면 선생님께 말씀드리세요.'}); app.querySelector('#nm').value = name; app.querySelector('#cd').value = c; return; }
     /* 이 기기에 기록이 있으면 더 앞선 진도로 엽니다. 별은 많은 쪽을 남깁니다. */
     let p = db.people.find(p => p.no === got.no && plain(p.name) === plain(name));
     if (!p) { p = {id:Date.now().toString(36), name, ...got, att:1, miss:null, rv:null, run:null}; db.people.push(p); }
@@ -247,6 +248,9 @@ const FORM = {
 };
 app.addEventListener('click', e => { const s = e.target.closest('[data-say]'); if (s) return say(s.dataset.say); const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b.dataset.v); });
 app.addEventListener('submit', e => { e.preventDefault(); FORM[e.target.dataset.f](e.target); });
+/* 이름 길이 제한: 한글을 조합하는 동안에는 건드리지 않고, 글자가 완성되면 넘친 부분을 지웁니다. */
+const fit = e => { if (e.target.id !== 'nw' || e.isComposing) return; let t = e.target.value; while (bytes(t) > NAME) t = [...t].slice(0, -1).join(''); if (t !== e.target.value) { e.target.value = t; toast('이름은 한글 4글자, 영문이나 숫자 8글자까지 쓸 수 있습니다.'); } };
+app.addEventListener('input', fit); app.addEventListener('compositionend', fit);
 app.addEventListener('input', e => { if (e.target.id === 'wr' && me?.run) { me.run.qs[me.run.i].text = e.target.value; save(); } });
 addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return; if (/^[1-4]$/.test(e.key)) { const b = app.querySelectorAll('.opt')[e.key - 1]; if (b && !b.disabled) b.click(); } });
 function boot() { if (isT()) { me = teacher; go('map'); } else { me = null; const p = db.people.find(p => p.id === tab.get()); if (p) enter(p); else go('start'); } }

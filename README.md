@@ -18,7 +18,7 @@
 | --- | --- |
 | `index.html` | 완성된 게임(빌드 결과) |
 | `src/data.js` | 단원별 낱말, 문장, 끊어 읽기, 도움말 |
-| `src/game.js` | 게임 규칙과 화면. 맨 위의 `COUNT`(문항 수)와 `PASS`(통과 기준)를 고칠 수 있습니다. |
+| `src/game.js` | 게임 규칙과 화면. 맨 위의 `COUNT`(문항 수)와 `PASS`(통과 기준), `NAME`(이름 길이)을 고칠 수 있습니다. |
 | `src/art.js`, `src/style.css` | 그림과 디자인 |
 | `src/check.js` | 단원 자료의 빠짐과 중복 검사 |
 | `build.py` | `src`를 `index.html` 하나로 합치고 글꼴을 넣습니다. |
