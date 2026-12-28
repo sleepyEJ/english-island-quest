@@ -23,7 +23,7 @@ em,.key{font-style:normal;font-family:var(--head);color:var(--coral)}
 
 /* 시작 화면 */
 .hero{position:relative;background:#bdeef2;overflow:hidden}
-.hero svg{display:block;width:100%;height:clamp(230px,40vw,400px)}
+.hero svg{display:block;width:100%;height:max(clamp(230px,40vw,400px),154px + 17.1vw)}
 .hero h1{position:absolute;left:0;right:0;top:clamp(18px,4vw,42px);text-align:center;font-size:clamp(36px,7vw,64px)}
 .people{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px;margin:14px 0 22px}
 .person{display:flex;background:var(--sand);border-radius:16px;overflow:hidden}
