@@ -65,7 +65,7 @@ async function send() {
 const report = o => { if (!ON || me === teacher) return;
   setBox([...box(), {id:`${me.no}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, nick:me.name, at:new Date().toISOString(), unit:(o.g >> 2) + 1, stage:o.g % 4 + 1,
     att:o.old ? 0 : o.att, score:Math.round(o.ok / COUNT * 100), pass:o.pass, miss:o.miss.map(k => pool(o.g)[k].en)}]); send(); };
-const privacy = () => ON ? '<p class="hint">닉네임과 학습 결과(점수, 틀린 문제)가 선생님의 구글 시트로 전송됩니다. 실명 대신 닉네임을 쓰세요.</p>' : '';
+const privacy = () => ON ? '<p class="hint">닉네임과 학습 결과(점수, 틀린 문제)가 선생님에게 전송됩니다.</p>' : '';
 addEventListener('online', send); setInterval(send, 60000); send();
 
 /* ── 발음 듣기 ── */
