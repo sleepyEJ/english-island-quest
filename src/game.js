@@ -9,7 +9,7 @@ const STAGE = [
   {n:'문장 쓰기', d:'우리말을 보고 영어 문장을 직접 씁니다.', ask:'우리말에 맞는 영어 문장을 쓰세요.'}];
 const KEEP = /^(ABC|Hanok|Tuho|yakgwa|Hana|Amy|Uju|Mimi|Didi)$/;  // 쓰기에서 미리 보여 주는 고유한 이름
 const SHOWN = /["\d]/;
-const SHEET = '';               // 결과를 모을 구글 시트 웹 앱 주소(sheet/Code.gs 참고). 비우면 보내지 않습니다.
+const SHEET = 'https://script.google.com/macros/s/AKfycbzVOZSRUUgA_z8Xm7buE2fYMKMhiExTpvuiF7N4XFS4PWHJ420Oqc2DvRollxu9trX6eg/exec';               // 결과를 모을 구글 시트 웹 앱 주소(sheet/Code.gs 참고). 비우면 보내지 않습니다.
 const NAME = 8;                 // 닉네임 길이(바이트): 영문·숫자 1, 한글 2
 const LAST = UNITS.length * 4;
 
