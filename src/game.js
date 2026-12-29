@@ -60,22 +60,32 @@ const say = t => { if (!synth) return; synth.cancel(); const u = new SpeechSynth
   const v = synth.getVoices().find(v => /^en[-_]US/.test(v.lang)) || synth.getVoices().find(v => /^en/.test(v.lang)); if (v) u.voice = v; synth.speak(u); };
 const ear = t => synth ? `<button class="say" data-say="${esc(t)}" aria-label="발음 듣기">${EAR}</button>` : '';
 
-/* ── 채점: 대소문자와 문장 부호는 넘어가고 낱말과 순서를 봅니다 ── */
-const ORD = {first:'1st',second:'2nd',third:'3rd',fourth:'4th',fifth:'5th',sixth:'6th',seventh:'7th',tenth:'10th','twenty-first':'21st','twenty-second':'22nd'};
+/* ── 채점: 낱말과 순서만 봅니다. 대소문자, 문장 부호, 여러 번 띄어 쓴 것은 넘어갑니다 ── */
 const NUM = {'10':'ten','4':'four','11':'eleven'};
-const norm = s => s.toLowerCase().replace(/[’‘`´]/g, "'").replace(/[“”".,!?]/g, ' ')
-  .replace(/\bcan't\b|\bcannot\b/g, 'can not').replace(/\b(do|did|does|is|are)n't\b/g, '$1 not')
-  .replace(/\blet's\b/g, 'let us').replace(/\bi'm\b/g, 'i am').replace(/'ll\b/g, ' will').replace(/'re\b/g, ' are')
-  .replace(/\b(it|that|she|he|what|where|when)'s\b/g, '$1 is').replace(/\btwenty (first|second)\b/g, 'twenty-$1')
-  .split(/\s+/).filter(Boolean).map(w => NUM[w] || w);
-const ordEq = (a, b) => a === b || ORD[a] === b || ORD[b] === a;
-const same = (a, b) => { const x = norm(a), y = norm(b); return x.length === y.length && x.every((w, i) => ordEq(w, y[i])); };
-/* 정답에서 학생이 놓친 낱말을 표시 */
-const diff = (ans, got) => { const A = ans.split(' '), G = got.split(/\s+/).filter(Boolean), eq = (a, g) => same(a, g);
-  const L = range(A.length + 1).map(() => Array(G.length + 1).fill(0));
-  for (let i = A.length - 1; i >= 0; i--) for (let j = G.length - 1; j >= 0; j--) L[i][j] = eq(A[i], G[j]) ? 1 + L[i+1][j+1] : Math.max(L[i+1][j], L[i][j+1]);
-  let i = 0, j = 0, out = []; while (i < A.length) { if (j < G.length && eq(A[i], G[j])) { out.push(T(A[i])); i++; j++; } else if (j < G.length && L[i][j+1] >= L[i+1][j]) j++; else out.push(`<mark>${T(A[i++])}</mark>`); }
-  return out.join(' '); };
+const ORD = {'1st':'first','2nd':'second','3rd':'third','4th':'fourth','5th':'fifth','6th':'sixth','7th':'seventh','10th':'tenth','21st':'twenty first','22nd':'twenty second','23rd':'twenty third'};
+const norm = s => s.normalize('NFKC').toLowerCase().replace(/[\u200b-\u200d\ufeff]/g, '')
+  .replace(/[’‘`´′ʼ]/g, "'").replace(/\s*'\s*(t|s|m|re|ll|ve)(?![\w'])/g, "'$1")   // I ' m → I'm
+  .replace(/(\d)\s+(st|nd|rd|th)\b/g, '$1$2').replace(/(^|[^a-z0-9])'+|'+(?![a-z0-9])/g, '$1 ')   // 낱말을 감싼 작은따옴표
+  .replace(/\bcan't\b|\bcannot\b/g, 'can not').replace(/n't\b/g, ' not').replace(/\blet's\b/g, 'let us')
+  .replace(/'m\b/g, ' am').replace(/'ll\b/g, ' will').replace(/'re\b/g, ' are').replace(/'ve\b/g, ' have').replace(/'s\b/g, ' is')
+  .replace(/[^\p{L}\p{N}']+/gu, ' ').trim().split(' ').filter(Boolean).flatMap(w => (NUM[w] || ORD[w] || w).split(' '));
+/* 정답을 낱말별로 나눕니다. opt는 화면에 이미 나온 낱말이라 써도 되고 빼도 됩니다. 날짜는 7th 대신 7도 맞습니다. */
+const word = (w, opt) => { const d = w.match(/^(\d+)(st|nd|rd|th)\W*$/); return {w, opt, alt:[norm(w), ...(d ? [norm(d[1])] : [])]}; };
+const given = w => KEEP.test(w.replace(/[.,!?"]/g, '')) || SHOWN.test(w);
+const sentence = en => en.split(' ').map(w => word(w, given(w)));
+const hit = (a, G, j) => { const t = a.alt.find(t => t.every((x, k) => x === G[j + k])); return t ? t.length : 0; };
+/* 정답과 학생 답을 맞추어 봅니다. ok는 정답 여부, miss는 학생이 놓친 낱말의 위치입니다. */
+const grade = (A, text) => { const G = norm(text), memo = {};
+  const go = (i, j) => { const key = i + ',' + j; if (memo[key]) return memo[key]; let r;
+    if (i === A.length) r = {bad:G.length - j, miss:[]};
+    else { const n = hit(A[i], G, j), skip = go(i + 1, j); r = A[i].opt ? skip : {bad:skip.bad + 1, miss:[i, ...skip.miss]};
+      if (n) { const x = go(i + 1, j + n); if (x.bad <= r.bad) r = x; }
+      if (j < G.length) { const x = go(i, j + 1); if (x.bad + 1 < r.bad) r = {bad:x.bad + 1, miss:x.miss}; } }
+    return memo[key] = r; };
+  const r = go(0, 0); return {ok:G.length > 0 && r.bad === 0, miss:r.miss}; };
+const diff = (en, text) => { const m = grade(sentence(en), text).miss; return en.split(' ').map((w, i) => m.includes(i) ? `<mark>${T(w)}</mark>` : T(w)).join(' '); };
+/* 맞았지만 글자, 띄어쓰기, 문장 부호가 다른지. 제시된 낱말을 뺀 것은 다른 것으로 보지 않습니다. */
+const tidyUp = (en, text) => { const f = s => s.replace(/[’‘]/g, "'").replace(/[“”]/g, '"').trim(), t = f(text); return t !== en && t !== en.split(' ').filter(w => !given(w)).join(' '); };
 
 /* ── 문제 만들기 ── */
 const pool = g => g % 4 ? UNITS[g >> 2].sents : UNITS[g >> 2].words;
@@ -141,10 +151,10 @@ quiz: () => { const r = me.run, g = r.g, s = g % 4, q = r.qs[r.i], P = pool(g), 
     body = `<p class="ask">${T(enAsk ? it.en : it.ko)} ${enAsk ? ear(it.en) : ''}</p><div class="opts">${q.opts.map((o, i) => `<button class="opt ${r.done ? (o === q.k ? 'good' : o === q.ans ? 'bad' : '') : ''}" data-a="choose" data-v="${o}" ${r.done ? 'disabled' : ''}><b>${i + 1}</b><span>${T(enAsk ? P[o].ko : P[o].en)}</span></button>`).join('')}</div>`; }
   if (s === 1) { const W = it.en.split(' ');
     body = `<p class="ask">${T(it.ko)}</p><div class="line" aria-label="내가 만든 문장">${q.picks.map((w, i) => `<button class="tile" data-a="unpick" data-v="${i}" ${r.done ? 'disabled' : ''}>${T(W[w])}</button>`).join('') || '아래 낱말을 차례로 누르세요. 놓은 낱말을 다시 누르면 돌아갑니다.'}</div><div class="tiles">${q.order.map(w => `<button class="tile ${q.picks.includes(w) ? 'used' : ''}" data-a="tile" data-v="${w}">${T(W[w])}</button>`).join('')}</div>${r.done ? '' : `<div class="row end act"><button class="go" data-a="check" ${q.picks.length < W.length ? 'disabled' : ''}>확인</button></div>`}`; }
-  if (s === 3) body = `<p class="ask">${T(it.ko)}</p><div class="slots" aria-label="낱말 ${it.en.split(' ').length}개">${it.en.split(' ').map(w => { const b = w.replace(/[.,!?"]/g, ''); return KEEP.test(b) || SHOWN.test(w) ? `<small>${T(w)}</small>` : `<span style="width:${Math.max(1.2, b.length * .68)}em"></span>`; }).join('')}</div>
+  if (s === 3) body = `<p class="ask">${T(it.ko)}</p><div class="slots" aria-label="낱말 ${it.en.split(' ').length}개">${it.en.split(' ').map(w => { const b = w.replace(/[.,!?"]/g, ''); return given(w) ? `<small>${T(w)}</small>` : `<span style="width:${Math.max(1.2, b.length * .68)}em"></span>`; }).join('')}</div>${it.en.split(' ').some(given) ? '<p class="opt-note">이미 나온 낱말은 써도 되고 빼도 됩니다.</p>' : ''}
     <form data-f="write"><label for="wr">영어 문장</label><input id="wr" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(q.text)}" ${r.done ? 'disabled' : 'data-focus'}>${r.done ? '' : '<div class="row end act"><button class="go">확인</button></div>'}</form>`;
-  const tidy = s === 3 && last && q.text.trim().replace(/[’]/g, "'").replace(/[“”]/g, '"') !== it.en;
-  const fb = r.done ? `<div class="fb ${last ? '' : 'no'}" role="status"><h3>${last ? '맞았습니다.' : '아쉽습니다. 정답을 확인하세요.'}</h3><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><p class="en">${s === 3 && !last ? diff(it.en, q.text) : T(it.en)}</p><p>${T(it.ko)}</p>${s === 3 && !last ? '<p>빨간 글씨는 빠뜨렸거나 다르게 쓴 낱말입니다.</p>' : ''}${tidy ? '<p>대문자, 줄임말, 문장 부호가 이 문장과 같은지 살펴보세요.</p>' : ''}</div>${ear(it.en)}</div></div><div class="row end act"><button class="go" data-a="next" data-focus>${r.i + 1 < COUNT ? '다음 문제' : '결과 보기'}</button></div>` : '';
+  const tidy = s === 3 && last && tidyUp(it.en, q.text);
+  const fb = r.done ? `<div class="fb ${last ? '' : 'no'}" role="status"><h3>${last ? '맞았습니다.' : '아쉽습니다. 정답을 확인하세요.'}</h3><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><p class="en">${s === 3 && !last ? diff(it.en, q.text) : T(it.en)}</p><p>${T(it.ko)}</p>${s === 3 && !last ? `<p>${grade(sentence(it.en), q.text).miss.length ? '빨간 글씨는 빠뜨렸거나 다르게 쓴 낱말입니다.' : '이 문장에 없는 낱말이 들어 있습니다.'}</p>` : ''}${tidy ? '<p>대문자, 띄어쓰기, 줄임말, 문장 부호가 이 문장과 같은지 살펴보세요.</p>' : ''}</div>${ear(it.en)}</div></div><div class="row end act"><button class="go" data-a="next" data-focus>${r.i + 1 < COUNT ? '다음 문제' : '결과 보기'}</button></div>` : '';
   return `<main class="wrap ${s === 3 ? 'write' : ''}"><div class="row" style="justify-content:space-between">${back('unit', '그만하기')}<span class="hd" style="font-size:20px">${(g >> 2) + 1}단원 · ${STAGE[s].n}</span></div>
 <div class="bar" aria-hidden="true">${range(COUNT).map(i => `<i class="${i < r.res.length ? (r.res[i] ? 'o' : 'x') : ''}" style="left:${x(i + 1)}%"></i>`).join('')}<div style="position:absolute;bottom:22px;left:${x(r.res.length)}%;margin-left:-31px;width:62px">${boat().replace('class="boat"', 'width="62" height="58"')}</div></div>
 <div class="stat"><span>${r.i + 1} / ${COUNT}번</span><span>맞힌 문제 ${ok}개 · ${ok >= n ? '통과 기준을 넘었습니다' : `통과까지 ${n - ok}개`}</span></div>
@@ -185,6 +195,9 @@ cert: () => `<main class="wrap"><section class="panel res"><svg viewBox="0 0 100
 };
 const markIn = (full, w) => { const i = full.toLowerCase().indexOf(w.toLowerCase()); return T(full.slice(0, i)) + `<span class="key">${T(full.slice(i, i + w.length))}</span>` + T(full.slice(i + w.length)); };
 const target = v => { const it = pool(v.g)[v.items[v.i]]; return v.g % 4 ? it.ch.find(c => c.key).en.replace(/[.,!?]+$/, '') : it.en; };
+/* 복습 빈칸: 빈칸 앞뒤에 보이는 낱말까지 함께 써도 맞습니다. */
+const blanks = v => { const it = pool(v.g)[v.items[v.i]], full = v.g % 4 ? it.en : it.ex, a = target(v), i = full.toLowerCase().indexOf(a.toLowerCase());
+  const out = t => t.split(' ').filter(w => norm(w).length).map(w => word(w, true)); return [...out(full.slice(0, i)), ...a.split(' ').map(w => word(w, false)), ...out(full.slice(i + a.length))]; };
 
 /* ── 지도 배치 ── */
 function layMap() {
@@ -252,8 +265,8 @@ const FORM = {
     if (!p) { p = {id:Date.now().toString(36), name, ...got, att:1, miss:null, rv:null, run:null}; db.people.push(p); }
     else { if (got.pos > p.pos) Object.assign(p, {pos:got.pos, att:1, miss:null, rv:null, run:null}); for (const g in got.stars) p.stars[g] = Math.max(p.stars[g] || 0, got.stars[g]); }
     enter(p); },
-  write(f) { const r = me.run, q = r.qs[r.i]; if (r.done) return; const t = f.wr.value.trim(); if (!t) return toast('문장을 쓴 뒤 확인을 누르세요.'); q.text = t; answer(same(t, pool(r.g)[q.k].en)); },
-  fill(f) { const v = rvw(), t = f.fi.value.trim(), a = target(v); if (!t) return; if (same(t, a)) v.step = 'ok'; else { v.hint = Math.min(a.length, v.hint + 2); v.msg = '철자나 순서가 다릅니다. 앞 글자 힌트를 더 보여 드립니다.'; } save(); draw(); }
+  write(f) { const r = me.run, q = r.qs[r.i]; if (r.done) return; const t = f.wr.value.trim(); if (!t) return toast('문장을 쓴 뒤 확인을 누르세요.'); q.text = t; answer(grade(sentence(pool(r.g)[q.k].en), t).ok); },
+  fill(f) { const v = rvw(), t = f.fi.value.trim(), a = target(v); if (!t) return; if (grade(blanks(v), t).ok) v.step = 'ok'; else { v.hint = Math.min(a.length, v.hint + 2); v.msg = '철자나 순서가 다릅니다. 앞 글자 힌트를 더 보여 드립니다.'; } save(); draw(); }
 };
 app.addEventListener('click', e => { const s = e.target.closest('[data-say]'); if (s) return say(s.dataset.say); const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b.dataset.v); });
 app.addEventListener('submit', e => { e.preventDefault(); FORM[e.target.dataset.f](e.target); });

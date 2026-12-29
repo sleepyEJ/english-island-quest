@@ -141,3 +141,4 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 @media(max-width:600px){.doors,.two{grid-template-columns:1fr}.doors{gap:16px}.doors .go{min-height:84px}}
 .mine details{margin-top:2px}.mine summary{cursor:pointer;display:inline-block;padding:10px 12px;min-height:44px;text-decoration:underline;text-underline-offset:4px}
 .long{font-size:18px;letter-spacing:1px;overflow-wrap:anywhere}.mine details p{margin-bottom:8px}
+.opt-note{font-size:16px;margin:0 0 8px}
